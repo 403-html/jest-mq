@@ -9,7 +9,7 @@ export const toBeInDeadLetterQueue = function (
 ) {
   const queue = received.getQueue();
   const messageIsInDLQ = queue.deadLetterMessages.some((message) =>
-    matchesMessage(this.equals, message, expectedMessage),
+    matchesMessage(this, message, expectedMessage),
   );
 
   return {

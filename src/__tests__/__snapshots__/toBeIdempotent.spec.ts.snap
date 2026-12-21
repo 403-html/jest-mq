@@ -1,0 +1,21 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`toBeIdempotent shows the state change of the second delivery 1`] = `
+"expect(handler).toBeIdempotent(message, options)
+
+Expected the handler to be idempotent, but the second delivery changed the state:
+
+- Expected
++ Received
+
+  Array [
+    "1",
++   "1",
+  ]"
+`;
+
+exports[`toBeIdempotent supports .not 1`] = `
+"expect(handler).not.toBeIdempotent(message, options)
+
+Expected the second delivery to change the state, but it did not."
+`;

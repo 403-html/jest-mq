@@ -4,15 +4,70 @@
 ![ci](https://img.shields.io/github/actions/workflow/status/403-html/jest-mq/ci.yml?branch=main)
 ![node](https://img.shields.io/badge/node-24.12%2B-green)
 
-Utilities and matchers for testing message queue interactions in Jest. Fully compatible with Jest's expect API, `jest-mq` simplifies testing of message publishing, message consumption, and message routing without needing a broker.
+**Prove that your message consumer survives duplicates, retries and reordered messages. No broker is necessary.**
 
-## Installation
+Message brokers such as RabbitMQ, Kafka and SQS can deliver a message more than one time, or in a different order. Most unit tests deliver each message one time, in the correct order. `jest-mq` simulates the difficult cases in milliseconds.
+
+It works with each handler that is a function. You do not have to change your code or add an adapter.
+
+## Quick start
 
 ```sh
 npm install --save-dev jest-mq
 ```
 
-## Usage
+```ts
+import "jest-mq/matchers";
+
+type Payment = { orderId: string; amount: number };
+
+let charges: Payment[] = [];
+
+const handlePayment = async (payment: Payment) => {
+  charges.push(payment);
+};
+
+it("charges the customer one time", async () => {
+  await expect(handlePayment).toBeIdempotent(
+    { orderId: "1", amount: 10 },
+    { state: () => charges },
+  );
+});
+```
+
+This test fails, because the handler does not look for duplicates:
+
+```text
+Expected the handler to be idempotent, but the second delivery changed the state:
+
+  Array [
+    Object {
+      "amount": 10,
+      "orderId": "1",
+    },
++   Object {
++     "amount": 10,
++     "orderId": "1",
++   },
+  ]
+```
+
+## Contents
+
+- [Setup](#setup)
+- [Test your handler](#test-your-handler)
+  - [Duplicate messages](#duplicate-messages)
+  - [Reordered messages](#reordered-messages)
+  - [Retries and invalid messages](#retries-and-invalid-messages)
+  - [Failures in the middle of the work](#failures-in-the-middle-of-the-work)
+  - [Use your real client](#use-your-real-client)
+- [Test with an in-memory queue](#test-with-an-in-memory-queue)
+- [Queue matchers](#queue-matchers)
+- [Limits](#limits)
+
+## Setup
+
+Import the matchers one time in your Jest setup file:
 
 ```ts
 // jest.setup.ts
@@ -25,18 +80,117 @@ If you import `expect` from `@jest/globals`, or use `injectGlobals: false`, use 
 import "jest-mq/globals";
 ```
 
-## How it fits together
+## Test your handler
 
-Production code uses your real broker clients directly. Tests replace that wiring with `jest-mq`. Keep a thin broker interface in your app (recommended anyway): `MessageQueue` satisfies `MessageQueueAdapter<T>` structurally, so it drops in without your production app ever importing a testing tool.
+These tools call your handler directly. Each delivery gets a new copy of the message.
 
-Note: `MessageQueue` adds a numeric `id` to messages that do not have one. If your message has its own `id`, the queue keeps it. Handlers and `receiveMessage` get a copy, so a change to that copy does not change the queue. Your app message types stay clean and app-defined.
+Two options occur in many examples:
 
-## App + test (compact example)
+- `state` reads the side effects of the handler, for example the rows in a fake database. It must return plain data. It can be async.
+- `reset` removes the side effects. It can be async.
+
+### Duplicate messages
+
+`toBeIdempotent(message, { state })` delivers the message two times. It passes when the second delivery does not change the state.
 
 ```ts
-// app/order/order.ts
+await expect(handlePayment).toBeIdempotent(message, {
+  state: () => db.charges.all(),
+});
+```
 
-// define a broker port in your app; MessageQueue<T> satisfies it structurally in tests
+Set `concurrent: true` to deliver the two messages at the same time. This finds handlers that do a check first and then insert:
+
+```ts
+await expect(handlePayment).toBeIdempotent(message, {
+  state: () => db.charges.all(),
+  reset: () => db.clear(),
+  concurrent: true,
+});
+```
+
+If one of the parallel deliveries fails, `jest-mq` delivers it again one time, as a broker does.
+
+### Reordered messages
+
+`toHandleAnyOrder(messages, { state, reset })` delivers the messages in all possible orders. It passes when each order gives the same state as the given order. Use 2 to 5 messages.
+
+```ts
+await expect(handleOrder).toHandleAnyOrder([created, paid, shipped], {
+  state: () => db.orders.get("1"),
+  reset: () => db.clear(),
+});
+```
+
+An order also fails when the handler throws an error.
+
+### Retries and invalid messages
+
+`deliver(handler, messages, { maxAttempts })` delivers the messages one after the other. When the handler fails, it tries the message again immediately. After the last attempt, the message is a dead letter. The default for `maxAttempts` is `1`.
+
+```ts
+import { deliver } from "jest-mq";
+
+const result = await deliver(handleOrder, [invalidOrder, validOrder], {
+  maxAttempts: 3,
+});
+
+expect(result.delivered).toEqual([validOrder]);
+expect(result.deadLetters).toEqual([
+  { message: invalidOrder, attempts: 3, error: expect.any(Error) },
+]);
+```
+
+`deliver` does not throw when a handler fails. Always check `deadLetters`.
+
+### Failures in the middle of the work
+
+`failOnce(fn)` wraps a dependency of your handler, so that the first call fails. All other calls work.
+
+```ts
+import { deliver, failOnce } from "jest-mq";
+
+const charge = failOnce(payments.charge, { after: true });
+const handler = createPaymentHandler({ charge });
+
+const result = await deliver(handler, [message], { maxAttempts: 2 });
+
+expect(result.deadLetters).toEqual([]);
+expect(payments.all()).toHaveLength(1);
+```
+
+| Option | What the first call does |
+|---|---|
+| `after: false` (default) | It fails before it does the work. |
+| `after: true` | It does the work and then fails, as when the response is lost. |
+
+If `fn` uses `this`, bind it first: `failOnce(payments.charge.bind(payments))`.
+
+### Use your real client
+
+Write a small function that calls your handler in the same way as the client does. This is an example for KafkaJS:
+
+```ts
+const handler = (message: KafkaMessage) =>
+  eachMessage({ topic: "orders", partition: 0, message });
+
+await expect(handler).toBeIdempotent(message, { state });
+```
+
+### Tests that prove nothing
+
+A test must be able to fail. Thus the matchers throw an error, also with `.not`, when:
+
+- the first delivery fails
+- the first delivery does not change the state
+- `state` returns data that `jest-mq` cannot copy, for example functions
+
+## Test with an in-memory queue
+
+Use `MessageQueue` when you want to test the code that publishes and subscribes. Your application needs its own small broker interface. `MessageQueue` has the same shape, so you can use it in tests without a cast. Do not import `jest-mq` in production code.
+
+```ts
+// app/order.ts
 export type Broker<T> = {
   publish: (message: T) => Promise<number> | number;
   subscribe: (
@@ -50,114 +204,58 @@ export type OrderCreated = { type: "order.created"; orderId: string };
 
 export const publishOrder = (broker: Broker<OrderCreated>, orderId: string) =>
   broker.publish({ type: "order.created", orderId });
-
-export const registerOrderConsumer = (broker: Broker<OrderCreated>) =>
-  broker.subscribe("order.created", async (message) => {
-    broker.ack(message);
-  });
 ```
 
 ```ts
-// app/order/order.test.ts
-import "jest-mq/matchers"; // or import in jest setup
+// app/order.test.ts
 import { MessageQueue } from "jest-mq";
 import { publishOrder, type OrderCreated } from "./order";
 
-describe("orders", () => {
-  it("publishes order.created with deterministic ids", async () => {
-    const queue = new MessageQueue<OrderCreated>("orders");
+it("publishes order.created", async () => {
+  const queue = new MessageQueue<OrderCreated>("orders");
 
-    await publishOrder(queue, "order-123");
-    await publishOrder(queue, "order-456");
+  await publishOrder(queue, "order-123");
 
-    expect(queue).toBeInQueue({ type: "order.created", orderId: "order-123" });
-    expect(queue).toBeInQueue({ type: "order.created", orderId: "order-456" });
-
-    const peeked = queue.peek("order.created");
-    expect(peeked?.orderId).toBe("order-123");
-    // peek does not consume; messages are still in queue
-    expect(queue).toBeInQueue({ type: "order.created", orderId: "order-123" });
-
-    const first = queue.receiveMessage("order.created");
-    const second = queue.receiveMessage("order.created");
-    expect(first).toMatchObject({ orderId: "order-123", id: 0 });
-    expect(second).toMatchObject({ orderId: "order-456", id: 1 });
-
-    await queue.flush();
-  });
+  expect(queue).toBeInQueue({ type: "order.created", orderId: "order-123" });
 });
 ```
-
-## API
 
 ### `MessageQueue<T>`
 
-```ts
-const queue = new MessageQueue<MyMessage>("queue-name");
-```
-
 | Method | Description |
 |---|---|
-| `publish(message)` | Enqueues a message and fires subscribed handlers. Returns the number of the message in this queue, from `0`. |
-| `receiveMessage(type?, autoAck?)` | Dequeues the first matching message. `autoAck` defaults to `true`. |
-| `peek(type?)` | Reads the first matching message without consuming it (`autoAck = false`). |
-| `ack(message)` | Explicitly acknowledges a message received with `autoAck = false`. |
-| `nack(message)` | Moves a message from the main queue into the dead letter queue. |
-| `subscribe(type, handler)` | Registers a handler for a message type (or `undefined` for all types). Returns an unsubscribe function. |
-| `flush()` | Awaits all pending handlers, also for messages that handlers publish. Throws `AggregateError` if any handler threw. |
-| `clear()` | Resets all queue state. |
+| `publish(message)` | Adds a message and calls the subscribed handlers. Returns the number of the message in this queue, from `0`. |
+| `subscribe(type, handler)` | Adds a handler for a message type. Use `undefined` for all types. Returns a function that removes the handler. |
+| `flush()` | Waits for all handlers, also for messages that handlers publish. Throws an `AggregateError` if a handler failed. |
+| `receiveMessage(type?, autoAck?)` | Removes and returns the first message of the type. With `autoAck: false`, the message stays in the queue. |
+| `peek(type?)` | Returns the first message of the type. The message stays in the queue. |
+| `ack(message)` | Acknowledges a message and removes it from the queue. |
+| `nack(message)` | Moves a message to the dead letter queue. |
+| `clear()` | Removes all messages, handlers and errors. |
 
-#### Dead letter queue
+- If a message has no `id`, the queue adds a number. If it has an `id`, the queue keeps it.
+- A handler does not remove its message from the queue. Call `ack(message)` in the handler.
+- Handlers and `receiveMessage` get a copy. A change to the copy does not change the queue.
 
-Pass `{ autoDeadLetter: true }` to automatically move a message to the DLQ when its handler throws:
+### Dead letter queue
+
+Set `autoDeadLetter: true` to move a message to the dead letter queue when its handler fails:
 
 ```ts
-const queue = new MessageQueue<MyMessage>("orders", { autoDeadLetter: true });
+const queue = new MessageQueue<Order>("orders", { autoDeadLetter: true });
 
 queue.subscribe("order.created", async (message) => {
   if (!message.orderId) throw new Error("invalid message");
-  // ...
 });
+queue.publish({ type: "order.created" });
 
-queue.publish({ type: "order.created" }); // no orderId — handler throws
-
-try {
-  await queue.flush();
-} catch { /* AggregateError still thrown */ }
-
+await expect(queue.flush()).rejects.toThrow();
 expect(queue).toBeInDeadLetterQueue({ type: "order.created" });
-```
-
-You can also dead-letter messages manually:
-
-```ts
-const msg = queue.peek("order.created")!;
-queue.nack(msg);
-expect(queue).toHaveDeadLetterQueueSize(1);
-```
-
-### `MessageQueueAdapter<T>`
-
-A reference interface showing the shape `MessageQueue<T>` exposes. Use it to verify
-your own production adapter is compatible, but define your broker port locally in your
-app rather than importing this type into production code (`jest-mq` is a dev dependency).
-
-```ts
-// src/mq/broker.ts — define your own port in app code
-export type Broker<T> = {
-  publish: (message: T) => Promise<number> | number;
-  subscribe: (...) => () => void;
-  ack: (message: T) => void;
-};
-
-// MessageQueue<T> satisfies Broker<T> structurally, no cast needed
-const queue = new MessageQueue<MyMessage>("q");
-myFunction(queue); // works wherever Broker<MyMessage> is expected
 ```
 
 ### `expectMessage({ queue, messageType, timeout? })`
 
-Waits until a message of the given type arrives, then consumes and returns it. Handlers of the message finish first. Rejects after `timeout` ms (default: 3000). It works with Jest fake timers.
+Waits for a message of the type, removes it from the queue and returns it. The handlers of the message finish first. It rejects after `timeout` milliseconds (default: `3000`). It works with Jest fake timers.
 
 ```ts
 import { expectMessage } from "jest-mq";
@@ -166,95 +264,29 @@ const message = await expectMessage({ queue, messageType: "order.created" });
 expect(message.orderId).toBe("order-123");
 ```
 
-## Matchers
+## Queue matchers
 
-Register all matchers once in your Jest setup:
+These matchers examine a `MessageQueue`. They compare the `id` only when the expected message has an `id`.
 
-```ts
-import "jest-mq/matchers";
-```
+| Matcher | Passes when |
+|---|---|
+| `toBeInQueue(message)` | The message is in the queue, and nobody consumed it. |
+| `toHaveEmptyQueue()` | The queue has no messages that wait. |
+| `toHaveQueueSize(n)` | `n` messages wait in the queue. |
+| `toHaveReceived(message)` | The message was consumed, with `autoAck` or with `ack()`. |
+| `toHaveBeenAcked(message)` | The message was acknowledged with `ack()`. `autoAck` is not sufficient. |
+| `toHaveOnlyTypes(types)` | Each published message has one of these types. |
+| `toHavePublishedTimes(message, n)` | The message was published exactly `n` times. |
+| `toBeInDeadLetterQueue(message)` | The message is in the dead letter queue. |
+| `toHaveDeadLetterQueueSize(n)` | The dead letter queue has `n` messages. |
 
-### `toBeInQueue(expectedMessage)`
+`toHaveOnlyTypes` and `toHavePublishedTimes` include messages that wait, consumed messages and dead letters.
 
-Asserts a message is currently in the queue (published but not yet consumed).
+## Limits
 
-This matcher and the other message matchers compare `id` only when the expected message has an `id`.
+`jest-mq` is for unit tests. It is not a broker emulator.
 
-```ts
-expect(queue).toBeInQueue({ type: "order.created", orderId: "order-123" });
-```
+- It does not simulate partitions, consumer groups, visibility timeouts or network behavior.
+- `concurrent: true` finds races only at the points where your handler waits (`await`). A fake database does not show the locks and transactions of a real database.
 
-### `toHaveEmptyQueue()`
-
-Asserts no unconsumed messages remain in the queue.
-
-```ts
-expect(queue).toHaveEmptyQueue();
-```
-
-### `toHaveQueueSize(n)`
-
-Asserts the number of unconsumed messages.
-
-```ts
-expect(queue).toHaveQueueSize(2);
-```
-
-### `toHaveReceived(expectedMessage)`
-
-Asserts a message was consumed, either via `autoAck` or explicit `ack()`.
-
-```ts
-queue.receiveMessage("order.created"); // autoAck = true
-expect(queue).toHaveReceived({ type: "order.created", orderId: "order-123" });
-```
-
-### `toHaveBeenAcked(expectedMessage)`
-
-Asserts a message was **explicitly** acknowledged via `queue.ack(message)`. Does not pass for messages consumed via `autoAck`.
-
-```ts
-const msg = queue.receiveMessage("order.created", false); // autoAck = false
-queue.ack(msg!);
-expect(queue).toHaveBeenAcked({ type: "order.created", orderId: "order-123" });
-```
-
-### `toHaveOnlyTypes(types)`
-
-Asserts every message published (sent, received, or dead-lettered) matches one of the given types.
-
-```ts
-expect(queue).toHaveOnlyTypes(["order.created", "payment.processed"]);
-```
-
-### `toHavePublishedTimes(expectedMessage, n)`
-
-Asserts a specific message was published exactly `n` times across all sent, received, and dead-lettered messages.
-
-```ts
-expect(queue).toHavePublishedTimes({ type: "order.created", orderId: "x" }, 2);
-```
-
-### `toBeInDeadLetterQueue(expectedMessage)`
-
-Asserts a message is in the dead letter queue (dead-lettered via `nack()` or `autoDeadLetter`).
-
-```ts
-queue.nack(queue.peek("order.created")!);
-expect(queue).toBeInDeadLetterQueue({ type: "order.created", orderId: "order-123" });
-```
-
-### `toHaveDeadLetterQueueSize(n)`
-
-Asserts the number of messages in the dead letter queue.
-
-```ts
-expect(queue).toHaveDeadLetterQueueSize(1);
-```
-
-## Scope and non-goals
-
-- This is a deterministic test double plus matchers, not a full MQ emulator.
-- `MessageQueue` models publish/subscribe and handler flushing.
-- TODO: retries, ordering guarantees, and other broker behaviors.
-- This is meant for unit tests; integration tests should run against a real broker.
+For these cases, add a small number of integration tests with a real broker and a real database.

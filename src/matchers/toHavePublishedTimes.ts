@@ -15,7 +15,7 @@ export const toHavePublishedTimes = function (
     ...queue.deadLetterMessages,
   ];
   const matchingCount = allMessages.filter((message) =>
-    matchesMessage(this.equals, message, expectedMessage),
+    matchesMessage(this, message, expectedMessage),
   ).length;
   const pass = matchingCount === expectedCount;
 
