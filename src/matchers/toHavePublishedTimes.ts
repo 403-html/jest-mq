@@ -1,16 +1,21 @@
-import { MessageQueue, type MessagePayload } from "../core/queue";
+import { MessageQueue } from "../core/queue";
 import { matcherHint, printReceived, printExpected } from "jest-matcher-utils";
+import { matchesMessage } from "./matchesMessage";
 
 export const toHavePublishedTimes = function (
   this: jest.MatcherContext,
   received: MessageQueue,
-  expectedMessage: MessagePayload,
+  expectedMessage: object,
   expectedCount: number,
 ) {
   const queue = received.getQueue();
-  const allMessages = [...queue.sentMessages, ...queue.receivedMessages];
+  const allMessages = [
+    ...queue.sentMessages,
+    ...queue.receivedMessages,
+    ...queue.deadLetterMessages,
+  ];
   const matchingCount = allMessages.filter((message) =>
-    this.equals({ ...message, id: undefined }, expectedMessage),
+    matchesMessage(this.equals, message, expectedMessage),
   ).length;
   const pass = matchingCount === expectedCount;
 

@@ -1,19 +1,16 @@
-import { MessageQueue, type MessagePayload } from "../core/queue";
+import { MessageQueue } from "../core/queue";
 import { matcherHint, printReceived, printExpected } from "jest-matcher-utils";
+import { matchesMessage } from "./matchesMessage";
 
 export const toBeInQueue = function (
   this: jest.MatcherContext,
   received: MessageQueue,
-  expectedMessage: MessagePayload,
+  expectedMessage: object,
 ) {
   const queue = received.getQueue();
-  const messageIsInQueue = queue.sentMessages.some((message) => {
-    return this.equals(
-      // Exclude id from comparison, it's provided by the queue
-      { ...message, id: undefined },
-      expectedMessage,
-    );
-  });
+  const messageIsInQueue = queue.sentMessages.some((message) =>
+    matchesMessage(this.equals, message, expectedMessage),
+  );
 
   return {
     pass: messageIsInQueue,
