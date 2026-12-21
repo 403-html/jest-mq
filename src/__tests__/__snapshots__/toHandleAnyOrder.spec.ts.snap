@@ -1,0 +1,37 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`toHandleAnyOrder names the order in which the handler fails 1`] = `
+"expect(handler).toHandleAnyOrder(messages, options)
+
+Expected the same state for each order, but this order does not work:
+  {"type": "paid", "version": 2}
+  {"type": "created", "version": 1}
+
+The handler failed: unknown order"
+`;
+
+exports[`toHandleAnyOrder names the order that gives a different state 1`] = `
+"expect(handler).toHandleAnyOrder(messages, options)
+
+Expected the same state for each order, but this order does not work:
+  {"type": "paid", "version": 2}
+  {"type": "created", "version": 1}
+
+The state is different from the state after the given order:
+
+- Expected
++ Received
+
+  Object {
+-   "status": "paid",
+-   "version": 2,
++   "status": "created",
++   "version": 1,
+  }"
+`;
+
+exports[`toHandleAnyOrder supports .not 1`] = `
+"expect(handler).not.toHandleAnyOrder(messages, options)
+
+Expected one or more orders to give a different state, but all orders gave the same state."
+`;

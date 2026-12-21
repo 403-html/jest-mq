@@ -1,4 +1,5 @@
 import { copyPlain } from "./copy";
+import { toError } from "./errors";
 
 export type MessagePayload = Record<string, unknown> & {
   type?: string;
@@ -94,12 +95,12 @@ export class MessageQueue<T extends object = MessagePayload> {
     return copy;
   }
 
-  private findSentIndex(message: Message<T>): number {
+  private findSentIndex(message: T | Message<T>): number {
     const key = this.deliveryKeys.get(message);
-    return this.sentMessages.findIndex((m) =>
+    return this.sentMessages.findIndex((sent) =>
       key === undefined
-        ? m.id === message.id
-        : this.deliveryKeys.get(m) === key,
+        ? sent.id === (message as Message<T>).id
+        : this.deliveryKeys.get(sent) === key,
     );
   }
 
@@ -121,9 +122,7 @@ export class MessageQueue<T extends object = MessagePayload> {
           )
           .catch((error) => {
             if (!isCurrent()) return;
-            this.handlerErrors.push(
-              error instanceof Error ? error : new Error(String(error)),
-            );
+            this.handlerErrors.push(toError(error));
             if (this.options.autoDeadLetter) {
               this.nack(messageWithId);
             }
@@ -157,7 +156,7 @@ export class MessageQueue<T extends object = MessagePayload> {
 
   receiveMessage(messageType?: string, autoAck = true): Message<T> | undefined {
     const messageIndex = this.sentMessages.findIndex(
-      (m) => messageType === undefined || m.type === messageType,
+      (sent) => messageType === undefined || sent.type === messageType,
     );
     if (messageIndex === -1) {
       return undefined;
@@ -173,7 +172,7 @@ export class MessageQueue<T extends object = MessagePayload> {
     return this.copyMessage(message);
   }
 
-  ack(message: Message<T>): void {
+  ack(message: T | Message<T>): void {
     const messageIndex = this.findSentIndex(message);
     if (messageIndex === -1) {
       return;
@@ -183,7 +182,7 @@ export class MessageQueue<T extends object = MessagePayload> {
     this.ackedMessages.push(ackedMessage);
   }
 
-  nack(message: Message<T>): void {
+  nack(message: T | Message<T>): void {
     const idx = this.findSentIndex(message);
     if (idx === -1) return;
     const [msg] = this.sentMessages.splice(idx, 1);
@@ -214,7 +213,7 @@ export class MessageQueue<T extends object = MessagePayload> {
       const handlersForType = this.handlers.get(messageType)!;
       this.handlers.set(
         messageType,
-        handlersForType.filter((h) => h !== handler),
+        handlersForType.filter((other) => other !== handler),
       );
     }
   }

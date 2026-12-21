@@ -9,7 +9,7 @@ export const toBeInQueue = function (
 ) {
   const queue = received.getQueue();
   const messageIsInQueue = queue.sentMessages.some((message) =>
-    matchesMessage(this.equals, message, expectedMessage),
+    matchesMessage(this, message, expectedMessage),
   );
 
   return {

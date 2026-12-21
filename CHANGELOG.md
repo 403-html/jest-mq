@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `toBeIdempotent`, delivers a message two times and compares the state. With `concurrent: true`, it delivers the messages at the same time
+- `toHandleAnyOrder`, delivers up to 5 messages in all orders and compares the state
+- `deliver`, delivers messages to a handler with retries and dead letters
+- `failOnce`, makes the first call of a dependency fail, before or after its work
+
+### Changed
+
+- New README structure: handler tests come first
+
+### Fixed
+
+- `ack` and `nack` accept the message type of your app, so `MessageQueue` matches a broker interface in strict TypeScript
+- Matchers compare the contents of `Map` and `Set`. Before, all `Map` and `Set` values were equal
+
 ## v1.4.0
 
 ### Added

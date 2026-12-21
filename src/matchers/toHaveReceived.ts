@@ -9,7 +9,7 @@ export const toHaveReceived = function (
 ) {
   const queue = received.getQueue();
   const wasReceived = queue.receivedMessages.some((message) =>
-    matchesMessage(this.equals, message, expectedMessage),
+    matchesMessage(this, message, expectedMessage),
   );
 
   return {

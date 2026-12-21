@@ -9,7 +9,7 @@ export const toHaveBeenAcked = function (
 ) {
   const queue = received.getQueue();
   const wasAcked = queue.ackedMessages.some((message) =>
-    matchesMessage(this.equals, message, expectedMessage),
+    matchesMessage(this, message, expectedMessage),
   );
 
   return {

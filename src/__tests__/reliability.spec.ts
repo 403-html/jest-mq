@@ -131,6 +131,27 @@ describe("message isolation", () => {
   });
 });
 
+describe("Map and Set payloads", () => {
+  it("compares their contents", () => {
+    const queue = new MessageQueue("test");
+    queue.publish({
+      type: "a",
+      tags: new Set(["x"]),
+      stock: new Map([["s", 1]]),
+    });
+
+    const expected = (tag: string, count: number) => ({
+      type: "a",
+      tags: new Set([tag]),
+      stock: new Map([["s", count]]),
+    });
+    expect(queue).toBeInQueue(expected("x", 1));
+    expect(queue).not.toBeInQueue(expected("y", 1));
+    expect(queue).not.toBeInQueue(expected("x", 2));
+    expect(queue).toHavePublishedTimes(expected("y", 1), 0);
+  });
+});
+
 describe("clear", () => {
   it("ignores handlers and errors from before the clear", async () => {
     const queue = new MessageQueue("test", { autoDeadLetter: true });

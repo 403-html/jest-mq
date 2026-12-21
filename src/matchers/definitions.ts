@@ -1,3 +1,5 @@
+import { toBeIdempotent } from "./toBeIdempotent";
+import { toHandleAnyOrder } from "./toHandleAnyOrder";
 import { toBeInQueue } from "./toBeInQueue";
 import { toBeInDeadLetterQueue } from "./toBeInDeadLetterQueue";
 import { toHaveEmptyQueue } from "./toHaveEmptyQueue";
@@ -18,4 +20,6 @@ export const queueMatchers = {
   toHaveQueueSize,
   toHaveDeadLetterQueueSize,
   toHaveReceived,
+  toBeIdempotent,
+  toHandleAnyOrder,
 };
