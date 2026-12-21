@@ -19,11 +19,17 @@ npm install --save-dev jest-mq
 import "jest-mq/matchers";
 ```
 
+If you import `expect` from `@jest/globals`, or use `injectGlobals: false`, use this import instead:
+
+```ts
+import "jest-mq/globals";
+```
+
 ## How it fits together
 
 Production code uses your real broker clients directly. Tests replace that wiring with `jest-mq`. Keep a thin broker interface in your app (recommended anyway): `MessageQueue` satisfies `MessageQueueAdapter<T>` structurally, so it drops in without your production app ever importing a testing tool.
 
-Note: `MessageQueue` adds test-only metadata (`id` and a normalized `type`) so it can route handlers, support acks, and keep deterministic ordering. Your app message types stay clean and app-defined.
+Note: `MessageQueue` adds a numeric `id` to messages that do not have one. If your message has its own `id`, the queue keeps it. Handlers and `receiveMessage` get a copy, so a change to that copy does not change the queue. Your app message types stay clean and app-defined.
 
 ## App + test (compact example)
 
@@ -92,13 +98,13 @@ const queue = new MessageQueue<MyMessage>("queue-name");
 
 | Method | Description |
 |---|---|
-| `publish(message)` | Enqueues a message and fires subscribed handlers. Returns the message `id`. |
+| `publish(message)` | Enqueues a message and fires subscribed handlers. Returns the number of the message in this queue, from `0`. |
 | `receiveMessage(type?, autoAck?)` | Dequeues the first matching message. `autoAck` defaults to `true`. |
 | `peek(type?)` | Reads the first matching message without consuming it (`autoAck = false`). |
 | `ack(message)` | Explicitly acknowledges a message received with `autoAck = false`. |
 | `nack(message)` | Moves a message from the main queue into the dead letter queue. |
 | `subscribe(type, handler)` | Registers a handler for a message type (or `undefined` for all types). Returns an unsubscribe function. |
-| `flush()` | Awaits all pending handler executions. Throws `AggregateError` if any handler threw. |
+| `flush()` | Awaits all pending handlers, also for messages that handlers publish. Throws `AggregateError` if any handler threw. |
 | `clear()` | Resets all queue state. |
 
 #### Dead letter queue
@@ -151,7 +157,7 @@ myFunction(queue); // works wherever Broker<MyMessage> is expected
 
 ### `expectMessage({ queue, messageType, timeout? })`
 
-Polls a queue until a message of the given type arrives, then returns it. Rejects after `timeout` ms (default: 3000).
+Waits until a message of the given type arrives, then consumes and returns it. Handlers of the message finish first. Rejects after `timeout` ms (default: 3000). It works with Jest fake timers.
 
 ```ts
 import { expectMessage } from "jest-mq";
@@ -171,6 +177,8 @@ import "jest-mq/matchers";
 ### `toBeInQueue(expectedMessage)`
 
 Asserts a message is currently in the queue (published but not yet consumed).
+
+This matcher and the other message matchers compare `id` only when the expected message has an `id`.
 
 ```ts
 expect(queue).toBeInQueue({ type: "order.created", orderId: "order-123" });
@@ -213,7 +221,7 @@ expect(queue).toHaveBeenAcked({ type: "order.created", orderId: "order-123" });
 
 ### `toHaveOnlyTypes(types)`
 
-Asserts every message published (sent or received) matches one of the given types.
+Asserts every message published (sent, received, or dead-lettered) matches one of the given types.
 
 ```ts
 expect(queue).toHaveOnlyTypes(["order.created", "payment.processed"]);
@@ -221,7 +229,7 @@ expect(queue).toHaveOnlyTypes(["order.created", "payment.processed"]);
 
 ### `toHavePublishedTimes(expectedMessage, n)`
 
-Asserts a specific message was published exactly `n` times across all sent and received messages.
+Asserts a specific message was published exactly `n` times across all sent, received, and dead-lettered messages.
 
 ```ts
 expect(queue).toHavePublishedTimes({ type: "order.created", orderId: "x" }, 2);

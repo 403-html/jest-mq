@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `jest-mq/globals`, registers the matchers for `expect` from `@jest/globals`
+- Message types can be a TypeScript `interface`
+
+### Fixed
+
+- `flush()` waits for messages that handlers publish, and reports their errors
+- `publish()` keeps the `id` of the payload; before, a number replaced it. For untyped queues, the type of `id` is now `string | number`
+- `toHavePublishedTimes` and `toHaveOnlyTypes` include dead-lettered messages
+- `clear()` ignores handlers and errors from before the clear
+- `expectMessage` works with Jest fake timers
+- Handlers and `receiveMessage` get a copy, so they cannot change stored messages
+- `receiveMessage("")` does not return messages of other types
+
 ## v1.2.2
 
 ### Added

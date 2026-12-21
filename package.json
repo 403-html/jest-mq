@@ -30,6 +30,10 @@
     "./matchers": {
       "types": "./dist/matchers/index.d.ts",
       "default": "./dist/matchers/index.js"
+    },
+    "./globals": {
+      "types": "./dist/globals.d.ts",
+      "default": "./dist/globals.js"
     }
   },
   "keywords": [
@@ -54,9 +58,11 @@
   },
   "license": "MIT",
   "dependencies": {
+    "expect": "^30.2.0",
     "jest-matcher-utils": "^30.2.0"
   },
   "devDependencies": {
+    "@jest/globals": "^30.2.0",
     "@types/jest": "^30.0.0",
     "@types/node": "^25.0.7",
     "@typescript-eslint/eslint-plugin": "^8.54.0",
@@ -71,5 +77,13 @@
     "type": "git",
     "url": "https://github.com/403-html/jest-mq.git"
   },
-  "author": "403-html"
+  "author": "403-html",
+  "peerDependencies": {
+    "@jest/globals": "^30.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@jest/globals": {
+      "optional": true
+    }
+  }
 }
