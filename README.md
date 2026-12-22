@@ -64,6 +64,7 @@ Expected the handler to be idempotent, but the second delivery changed the state
 - [Test with an in-memory queue](#test-with-an-in-memory-queue)
 - [Queue matchers](#queue-matchers)
 - [Limits](#limits)
+- [License](#license)
 
 ## Setup
 
@@ -303,3 +304,7 @@ These matchers examine a `MessageQueue`. They compare the `id` only when the exp
 - `concurrent: true` finds races only at the points where your handler waits (`await`). A fake database does not show the locks and transactions of a real database.
 
 For these cases, add a small number of integration tests with a real broker and a real database.
+
+## License
+
+[MIT](LICENSE)
