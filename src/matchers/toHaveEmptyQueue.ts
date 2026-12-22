@@ -1,8 +1,9 @@
 import { MessageQueue } from "../core/queue";
 import { matcherHint, printReceived } from "jest-matcher-utils";
+import type { MatcherContext } from "./types";
 
 export const toHaveEmptyQueue = function (
-  this: jest.MatcherContext,
+  this: MatcherContext,
   received: MessageQueue,
 ) {
   const queue = received.getQueue();

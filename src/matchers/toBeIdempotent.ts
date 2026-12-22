@@ -7,14 +7,14 @@ import {
   requireFunction,
 } from "./handlerState";
 import { equalValues } from "./matchesMessage";
-import type { IdempotentOptions } from "./types";
+import type { IdempotentOptions, MatcherContext, MatcherResult } from "./types";
 
 export const toBeIdempotent = async function <M>(
-  this: jest.MatcherContext,
+  this: MatcherContext,
   handler: Handler<M>,
   message: M,
   options: IdempotentOptions,
-): Promise<jest.CustomMatcherResult> {
+): Promise<MatcherResult> {
   checkArguments(handler, options);
 
   const before = await readState(options.state);

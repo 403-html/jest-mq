@@ -1,8 +1,9 @@
 import { MessageQueue } from "../core/queue";
 import { matcherHint, printReceived, printExpected } from "jest-matcher-utils";
+import type { MatcherContext } from "./types";
 
 export const toHaveOnlyTypes = function (
-  this: jest.MatcherContext,
+  this: MatcherContext,
   received: MessageQueue,
   expectedTypes: string[],
 ) {

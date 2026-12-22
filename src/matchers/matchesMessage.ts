@@ -1,6 +1,8 @@
+import type { MatcherContext } from "./types";
+
 /** Compares values as `toEqual` does, also the contents of Map and Set. */
 export function equalValues(
-  { equals, utils }: jest.MatcherContext,
+  { equals, utils }: MatcherContext,
   actual: unknown,
   expected: unknown,
 ): boolean {
@@ -9,7 +11,7 @@ export function equalValues(
 
 /** Ignores the message `id`, unless the expected message contains one. */
 export function matchesMessage(
-  context: jest.MatcherContext,
+  context: MatcherContext,
   message: { id: unknown },
   expected: object,
 ): boolean {

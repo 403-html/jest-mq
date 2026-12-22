@@ -7,16 +7,16 @@ import {
   requireFunction,
 } from "./handlerState";
 import { equalValues } from "./matchesMessage";
-import type { AnyOrderOptions } from "./types";
+import type { AnyOrderOptions, MatcherContext, MatcherResult } from "./types";
 
 const MAX_MESSAGES = 5;
 
 export const toHandleAnyOrder = async function <M>(
-  this: jest.MatcherContext,
+  this: MatcherContext,
   handler: Handler<M>,
   messages: readonly M[],
   options: AnyOrderOptions,
-): Promise<jest.CustomMatcherResult> {
+): Promise<MatcherResult> {
   checkArguments(handler, messages, options);
   const [given, ...others] = permutations(messages);
 
