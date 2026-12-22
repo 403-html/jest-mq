@@ -1,8 +1,9 @@
 import { MessageQueue } from "../core/queue";
 import { matcherHint, printReceived, printExpected } from "jest-matcher-utils";
+import type { MatcherContext } from "./types";
 
 export const toHaveQueueSize = function (
-  this: jest.MatcherContext,
+  this: MatcherContext,
   received: MessageQueue,
   expectedCount: number,
 ) {

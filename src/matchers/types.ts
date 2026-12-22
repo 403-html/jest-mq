@@ -1,3 +1,15 @@
+/** The part of `this` that the matchers use. Jest and Vitest both have it. */
+export interface MatcherContext {
+  isNot?: boolean;
+  equals(actual: unknown, expected: unknown, testers?: unknown[]): boolean;
+  utils: { iterableEquality: unknown };
+}
+
+export interface MatcherResult {
+  pass: boolean;
+  message: () => string;
+}
+
 /** Reads the side effects of a handler as plain data. */
 type ReadState = () => unknown;
 type Reset = () => unknown;

@@ -1,16 +1,18 @@
 {
   "name": "jest-mq",
   "version": "1.5.0",
-  "description": "Test message consumers in Jest for duplicates, retries and reordered messages, without a broker.",
+  "description": "Test message consumers in Jest and Vitest for duplicates, retries and reordered messages, without a broker.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "test": "jest --config jest.config.js --coverage",
+    "test": "npm run test:jest && npm run test:vitest",
+    "test:jest": "jest --config jest.config.js --coverage",
+    "test:vitest": "vitest run",
     "build": "tsc",
     "typecheck": "tsc -p tsconfig.test.json",
-    "format:check": "prettier --check \"src/**/*.ts\"",
-    "format:write": "prettier --write \"src/**/*.ts\"",
-    "lint": "eslint --max-warnings 0 \"src/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.{ts,mts}\"",
+    "format:write": "prettier --write \"src/**/*.{ts,mts}\"",
+    "lint": "eslint --max-warnings 0 \"src/**/*.{ts,mts}\"",
     "quality": "npm run format:check && npm run lint && npm run typecheck && npm test",
     "prepublishOnly": "npm run build && npm test",
     "version:patch": "npm version patch --no-git-tag-version",
@@ -34,11 +36,16 @@
     "./globals": {
       "types": "./dist/globals.d.ts",
       "default": "./dist/globals.js"
+    },
+    "./vitest": {
+      "types": "./dist/vitest.d.mts",
+      "default": "./dist/vitest.mjs"
     }
   },
   "keywords": [
     "jest",
     "jest-matchers",
+    "vitest",
     "mq",
     "queue",
     "message-queue",
@@ -76,7 +83,8 @@
     "jest": "^30.2.0",
     "prettier": "^3.7.4",
     "ts-jest": "^29.4.6",
-    "typescript": "^5.6.3"
+    "typescript": "^5.6.3",
+    "vitest": "^5.1.2"
   },
   "repository": {
     "type": "git",
@@ -84,10 +92,14 @@
   },
   "author": "403-html",
   "peerDependencies": {
-    "@jest/globals": "^30.0.0"
+    "@jest/globals": "^30.0.0",
+    "vitest": ">=3"
   },
   "peerDependenciesMeta": {
     "@jest/globals": {
+      "optional": true
+    },
+    "vitest": {
       "optional": true
     }
   }

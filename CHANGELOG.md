@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `jest-mq/vitest`, registers the matchers for `expect` from Vitest 3, 4 and 5
+
+### Changed
+
+- The types of the matchers do not need `@types/jest`
+
 ## v1.5.0
 
 ### Added

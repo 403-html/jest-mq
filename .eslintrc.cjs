@@ -41,7 +41,7 @@ module.exports = {
   overrides: [
     {
       // A describe block is one long function.
-      files: ["src/__tests__/**"],
+      files: ["src/__tests__/**", "src/__vitest__/**"],
       rules: { "max-lines": "off", "max-lines-per-function": "off" },
     },
   ],

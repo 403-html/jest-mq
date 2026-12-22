@@ -8,7 +8,7 @@
 
 Message brokers such as RabbitMQ, Kafka and SQS can deliver a message more than one time, or in a different order. Most unit tests deliver each message one time, in the correct order. `jest-mq` simulates the difficult cases in milliseconds.
 
-It works with each handler that is a function. You do not have to change your code or add an adapter.
+It works in Jest and Vitest, and with each handler that is a function. You do not have to change your code or add an adapter.
 
 ## Quick start
 
@@ -67,18 +67,31 @@ Expected the handler to be idempotent, but the second delivery changed the state
 
 ## Setup
 
-Import the matchers one time in your Jest setup file:
+Import the matchers one time in your setup file. Select the import for your test runner:
+
+| Test runner | Import |
+|---|---|
+| Jest | `import "jest-mq/matchers";` |
+| Jest, with `expect` from `@jest/globals` or `injectGlobals: false` | `import "jest-mq/globals";` |
+| Vitest 3, 4 or 5 | `import "jest-mq/vitest";` |
+
+This is an example for Vitest:
 
 ```ts
-// jest.setup.ts
-import "jest-mq/matchers";
+// vitest.setup.ts
+import "jest-mq/vitest";
 ```
-
-If you import `expect` from `@jest/globals`, or use `injectGlobals: false`, use this import instead:
 
 ```ts
-import "jest-mq/globals";
+// vitest.config.ts
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: { setupFiles: ["./vitest.setup.ts"] },
+});
 ```
+
+`deliver`, `failOnce`, `MessageQueue` and `expectMessage` do not need a setup.
 
 ## Test your handler
 
@@ -255,7 +268,7 @@ expect(queue).toBeInDeadLetterQueue({ type: "order.created" });
 
 ### `expectMessage({ queue, messageType, timeout? })`
 
-Waits for a message of the type, removes it from the queue and returns it. The handlers of the message finish first. It rejects after `timeout` milliseconds (default: `3000`). It works with Jest fake timers.
+Waits for a message of the type, removes it from the queue and returns it. The handlers of the message finish first. It rejects after `timeout` milliseconds (default: `3000`). It works with fake timers.
 
 ```ts
 import { expectMessage } from "jest-mq";

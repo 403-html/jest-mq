@@ -1,9 +1,10 @@
 import { MessageQueue } from "../core/queue";
 import { matcherHint, printReceived, printExpected } from "jest-matcher-utils";
 import { matchesMessage } from "./matchesMessage";
+import type { MatcherContext } from "./types";
 
 export const toBeInDeadLetterQueue = function (
-  this: jest.MatcherContext,
+  this: MatcherContext,
   received: MessageQueue,
   expectedMessage: object,
 ) {
