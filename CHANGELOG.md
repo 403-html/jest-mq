@@ -9,6 +9,7 @@
 ### Changed
 
 - The types of the matchers do not need `@types/jest`
+- Node 20 and 22 are supported. Before, Node 24.12 was necessary
 
 ## v1.5.0
 

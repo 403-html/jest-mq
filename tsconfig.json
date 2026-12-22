@@ -1,10 +1,10 @@
 {
   "compilerOptions": {
     "strict": true,
-    "target": "esnext",
+    "target": "es2022",
     "module": "nodenext",
     "esModuleInterop": true,
-    "lib": ["esnext"],
+    "lib": ["es2022"],
     "isolatedModules": true,
     "outDir": "./dist",
     "rootDir": "./src",

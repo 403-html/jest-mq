@@ -18,3 +18,21 @@ jobs:
         run: npm ci
       - name: Quality
         run: npm run quality
+
+  # Development uses Node 24. This job proves that the library works on others.
+  compatibility:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20, 22, 26]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: "npm"
+      - name: Install
+        run: npm ci
+      - name: Test
+        run: npm run test:jest

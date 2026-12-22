@@ -2,7 +2,7 @@
 
 ![npm](https://img.shields.io/npm/v/jest-mq)
 ![ci](https://img.shields.io/github/actions/workflow/status/403-html/jest-mq/ci.yml?branch=main)
-![node](https://img.shields.io/badge/node-24.12%2B-green)
+![node](https://img.shields.io/badge/node-20%2B-green)
 
 **Prove that your message consumer survives duplicates, retries and reordered messages. No broker is necessary.**
 
